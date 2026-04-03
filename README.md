@@ -7,6 +7,7 @@ Powered by Groq's insanely fast open-source Llama models and Microsoft's Playwri
 ## ✨ Features
 - **Stateless ReAct Intelligence Engine:** Evaluates your goals dynamically without relying on pre-programmed scripts.
 - **Multilingual Web Speech:** Native Hindi and English live voice transcription via OpenAI Whisper (`"chal guru ho jaa suru"`).
+- **WhatsApp Persona Automation:** Upload a chat history export to train Guru on your exact texting style, enabling autonomous messaging that mimics you natively on WhatsApp Web.
 - **Self-Healing Automation:** Includes advanced LLM model-fallback architectures (70B -> 8B instantly) and Regex-based selector sanitization to gracefully recover from API rate limits or hallucinated DOM elements.
 - **X-Ray Hyperlink Routing:** Bypasses extreme anti-bot framework overlays (like YouTube) by parsing and merging raw relative URLs natively.
 - **Desktop Overlay:** Built on Electron + React for a beautiful, draggable, glassmorphic UI.

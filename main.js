@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { runAgentLoop, transcribeAudio } = require('./agent');
+const { trainPersona } = require('./persona');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -45,6 +46,17 @@ function createWindow() {
         return { status: "success", text };
     } catch (e) {
         console.error("Transcription error:", e);
+        return { status: "error", error: e.message };
+    }
+  });
+
+  ipcMain.handle('train-persona', async (event, contactName, fileContent) => {
+    console.log(`Main Process received file to train persona for: ${contactName}`);
+    try {
+        const result = await trainPersona(contactName, fileContent);
+        return { status: "success", message: result };
+    } catch (e) {
+        console.error("Persona training error:", e);
         return { status: "error", error: e.message };
     }
   });

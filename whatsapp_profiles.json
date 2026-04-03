@@ -1,0 +1,41 @@
+{
+  "saurabh sin": {
+    "contactName": "Saurabh Sin",
+    "updatedAt": "2026-04-02T13:52:57.654Z",
+    "profile": {
+      "style_guide": "Tends to use short sentences or single words, often ignores punctuation and capitalization, and uses '?' for inquiry, frequent use of Hindi words and phrases, tends to be brief and direct in communication.",
+      "common_greetings": [
+        "Hi",
+        "?"
+      ],
+      "common_slang_or_emojis": [
+        "?",
+        "👋",
+        "bs",
+        "kuch ni",
+        "abe",
+        "ni"
+      ],
+      "average_message_length": "1-3 words, occasionally short sentences"
+    }
+  },
+  "harsh": {
+    "contactName": "harsh",
+    "updatedAt": "2026-04-02T13:53:08.635Z",
+    "profile": {
+      "style_guide": "all lowercase, mostly short sentences, occasional use of hindi words, uses '?' for questioning, minimal use of emojis, mostly informal and concise language",
+      "common_greetings": [
+        "none",
+        "where?",
+        "okay"
+      ],
+      "common_slang_or_emojis": [
+        "?",
+        "okay",
+        "bs",
+        "👋"
+      ],
+      "average_message_length": "1-5 words, occasionally longer sentences or paragraphs"
+    }
+  }
+}

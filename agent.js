@@ -7,6 +7,7 @@ const { exec } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { getPersona } = require('./persona');
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -253,6 +254,13 @@ let pastCommands = [];
 async function runAgentLoop(command, onUpdate) {
     onUpdate("Thinking about how to execute: " + command);
     
+    const lwCmd = command.toLowerCase();
+    if (lwCmd.includes('whatsapp') || lwCmd.includes('chatting')) {
+        let contactMatch = lwCmd.match(/(?:with|to|chat(?:ting)?\s*(?:with|to)?)\s+([a-zA-Z0-9\s]+)/i) || lwCmd.match(/([a-zA-Z0-9\s]+)\s+on\s+whatsapp/i);
+        let contactName = contactMatch ? contactMatch[1].replace(/on whatsapp|on whatsapp/gi, '').trim() : "Current Chat";
+        return await startWhatsAppLoop(contactName, onUpdate);
+    }
+
     let currentGoal = command;
     let actionHistory = "Steps taken so far:\n(None)";
     let currentUrl = page ? page.url() : "None";
@@ -357,7 +365,7 @@ IMPORTANT: You MUST ONLY output a valid JSON object.`;
     } catch (apiError) {
         const errMsg = `OpenAI API Error: ${apiError.message || apiError.code}`;
         console.error(errMsg);
-        onUpdate(errMsg);
+        onUpdate(`Agent error: ${errMsg}`);
         return errMsg;
     }
     
@@ -389,6 +397,129 @@ async function transcribeAudio(buffer) {
     } finally {
         if (fs.existsSync(tempFilePath)) {
             fs.unlinkSync(tempFilePath);
+        }
+    }
+}
+
+async function startWhatsAppLoop(contactName, onUpdate) {
+    onUpdate(`Starting WhatsApp Automation Loop for contact: ${contactName}`);
+    
+    const personaData = getPersona(contactName);
+    if (!personaData) {
+        onUpdate(`Warning: No trained persona found for ${contactName}. I will use my default polite tone.`);
+    } else {
+        onUpdate(`Loaded Persona Profile for: ${contactName}`);
+    }
+
+    if (!browser) {
+        try {
+            browser = await chromium.launch({ headless: false, channel: 'chrome' });
+        } catch (e) {
+            browser = await chromium.launch({ headless: false, channel: 'msedge' });
+        }
+        page = await browser.newPage();
+    }
+
+    onUpdate("Navigating to WhatsApp Web...");
+    await page.goto('https://web.whatsapp.com', { waitUntil: 'domcontentloaded' });
+    
+    onUpdate("Please scan the QR code if you aren't logged in. Waiting for chats to load...");
+    
+    // Wait until the search box or message list is visible (meaning we are logged in)
+    try {
+        await page.waitForSelector('div[contenteditable="true"], p.selectable-text, button[aria-label="New chat"], div[title="Search input textbox"]', { timeout: 60000 });
+    } catch {
+        return "Timed out waiting for WhatsApp login. Please make sure you scan the QR code within 60 seconds.";
+    }
+
+    if (contactName.toLowerCase() !== "current chat") {
+        onUpdate("Logged in securely. Searching for contact...");
+        await page.waitForTimeout(2000); // Let UI settle
+
+        try {
+            let searchBox = page.locator('#side div[contenteditable="true"]').first();
+            if (await searchBox.count() === 0) {
+                const newChat = page.locator('button[aria-label="New chat"], div[title="New chat"]').first();
+                await newChat.click({ timeout: 5000 });
+                await page.waitForTimeout(1000);
+                searchBox = page.locator('#side div[contenteditable="true"]').first();
+            }
+
+            await searchBox.click({ timeout: 5000 });
+            await page.waitForTimeout(500);
+            await page.keyboard.press('Control+A');
+            await page.keyboard.press('Backspace');
+            await page.keyboard.type(contactName, { delay: 100 });
+            await page.waitForTimeout(2500); // Wait for search results
+            
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('Enter');
+            onUpdate(`Opened chat with ${contactName}. Entering continuous monitoring loop...`);
+        } catch (e) {
+            return `Failed to find contact ${contactName}. Details: ${e.message}`;
+        }
+    } else {
+        onUpdate("Using currently active chat. Entering continuous monitoring loop...");
+        await page.waitForTimeout(1000);
+    }
+
+    const personaPrompt = personaData 
+        ? `You must reply exactly matching this style profile: ${JSON.stringify(personaData.profile)}` 
+        : `Reply politely and concisely.`;
+
+    let lastRespondedMessage = "";
+
+    // The Continuous Loop
+    while (true) {
+        try {
+            // Re-check every 5 seconds
+            await page.waitForTimeout(5000);
+            
+            // Get all incoming messages
+            // In WhatsApp Web, incoming messages usually have a class like 'message-in'
+            const messageElements = await page.locator('div.message-in').elementHandles();
+            if (messageElements.length === 0) continue;
+
+            const lastMessageEl = messageElements[messageElements.length - 1];
+            // Extract the text content
+            const messageText = await lastMessageEl.innerText();
+            const cleanText = messageText.split('\n')[0]; // simple cleaning to avoid timestamps
+            
+            if (cleanText && cleanText !== lastRespondedMessage) {
+                onUpdate(`New message from ${contactName}: "${cleanText}"`);
+                onUpdate(`Generating persona response...`);
+                
+                // Call Groq LLM
+                const response = await openai.chat.completions.create({
+                    model: "llama-3.3-70b-versatile",
+                    messages: [
+                        { role: "system", content: `You are replying to a WhatsApp message from ${contactName}. ${personaPrompt} \nDO NOT include quotes around your reply. ONLY output the raw message you want to send.` },
+                        { role: "user", content: `They just said: "${cleanText}"` }
+                    ],
+                    temperature: 0.7
+                });
+                
+                const replyText = response.choices[0].message.content.trim();
+                onUpdate(`Reply planned: "${replyText}"`);
+
+                // Type and Send
+                let messageInput = page.locator('#main div[contenteditable="true"]').first();
+                if (await messageInput.count() === 0) {
+                    messageInput = page.locator('div[title="Type a message"] p, div[contenteditable="true"]').last();
+                }
+                await messageInput.click({ timeout: 5000 });
+                await page.waitForTimeout(500);
+                await page.keyboard.press('Control+A');
+                await page.keyboard.press('Backspace');
+                await page.keyboard.type(replyText, { delay: 50 });
+                await page.waitForTimeout(500);
+                await page.keyboard.press('Enter');
+                
+                onUpdate(`Sent successfully! Waiting for next message...`);
+                lastRespondedMessage = cleanText;
+            }
+        } catch (err) {
+            onUpdate(`Loop Non-Fatal Error: ${err.message}. Retrying...`);
         }
     }
 }

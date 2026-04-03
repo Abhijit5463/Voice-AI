@@ -13,6 +13,11 @@ export default function App() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<BlobPart[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const assistantStateRef = useRef(assistantState);
+
+  useEffect(() => {
+    assistantStateRef.current = assistantState;
+  }, [assistantState]);
 
   useEffect(() => {
     const electronAPI = (window as any).electronAPI;
@@ -115,7 +120,7 @@ export default function App() {
     if (!command.trim()) return;
     
     // Prevent overlapping commands crashing the global browser process
-    if (assistantState === 'thinking' || assistantState === 'acting') {
+    if (assistantStateRef.current === 'thinking' || assistantStateRef.current === 'acting') {
         setLogs((prev) => ["Guru is already processing a command. Please wait...", ...prev]);
         return;
     }
@@ -134,10 +139,10 @@ export default function App() {
           const res = await electronAPI.executeAction(command);
           if (res && res.status === 'error') {
              setLogs((prev) => [`Agent Code Error: ${res.feedback}`, ...prev]);
-             setAssistantState('awake');
           }
         } catch (e: any) {
           setLogs((prev) => [`Error communicating with Main Process: ${e.message}`, ...prev]);
+        } finally {
           setAssistantState('awake');
         }
       } else {
@@ -216,6 +221,60 @@ export default function App() {
             }}
             style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', padding: '10px 16px', color: 'white', fontSize: '0.9rem', outline: 'none' }}
           />
+      </div>
+
+      {/* WhatsApp Persona Trainer */}
+      <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#1e293b', borderRadius: '12px', border: '1px solid #334155' }}>
+        <h2 style={{ fontSize: '1rem', color: '#f8fafc', marginTop: 0, marginBottom: '0.5rem' }}>Train WhatsApp Persona</h2>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <input 
+              type="text" 
+              id="contactName"
+              placeholder="Contact Name (e.g. John Doe)"
+              style={{ flex: 1, backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: '6px', padding: '8px', color: 'white', outline: 'none' }}
+            />
+            <input 
+              type="file" 
+              id="chatFile"
+              accept=".txt"
+              style={{ color: '#94a3b8' }}
+            />
+            <button 
+              onClick={() => {
+                 const nameInput = document.getElementById('contactName') as HTMLInputElement;
+                 const fileInput = document.getElementById('chatFile') as HTMLInputElement;
+                 if (!nameInput.value || !fileInput.files || fileInput.files.length === 0) {
+                     setLogs(prev => ["Please provide both a contact name and a _chat.txt file.", ...prev]);
+                     return;
+                 }
+                 const file = fileInput.files[0];
+                 const reader = new FileReader();
+                 reader.onload = async (e) => {
+                     const text = e.target?.result as string;
+                     setLogs(prev => [`Uploading chat payload for ${nameInput.value} (${Math.round(text.length/1024)}KB)...`, ...prev]);
+                     try {
+                         const electronAPI = (window as any).electronAPI;
+                         if (!electronAPI) {
+                             setLogs(prev => [`electronAPI missing in frontend.`, ...prev]);
+                             return;
+                         }
+                         const res = await electronAPI.trainPersona(nameInput.value, text);
+                         if (res.status === 'success') {
+                             setLogs(prev => [`Persona trained successfully!`, ...prev]);
+                         } else {
+                             setLogs(prev => [`Training failed: ${res.error}`, ...prev]);
+                         }
+                     } catch(err: any) {
+                         setLogs(prev => [`Training IPC error: ${err.message}`, ...prev]);
+                     }
+                 };
+                 reader.readAsText(file);
+              }}
+              style={{ backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontWeight: 600 }}
+            >
+              Train Agent
+            </button>
+        </div>
       </div>
 
     </div>
