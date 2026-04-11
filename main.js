@@ -1,7 +1,29 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
-const { runAgentLoop, transcribeAudio } = require('./agent');
-const { trainPersona } = require('./persona');
+const fs = require('fs');
+const os = require('os');
+const agent = require('./agent');
+const persona = require('./persona');
+const { runAgentLoop, transcribeAudio } = agent;
+const { trainPersona } = persona;
+
+const GURU_DIR = path.join(os.homedir(), '.guru');
+const CONFIG_FILE = path.join(GURU_DIR, 'config.json');
+
+// Initialize API key on boot
+try {
+    if (!fs.existsSync(GURU_DIR)) fs.mkdirSync(GURU_DIR, { recursive: true });
+    if (fs.existsSync(CONFIG_FILE)) {
+        const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
+        if (config.apiKey) {
+            agent.setApiKey(config.apiKey);
+            persona.setApiKey(config.apiKey);
+        }
+    }
+} catch (e) {
+    console.error("Error loading config:", e);
+}
+
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -59,6 +81,36 @@ function createWindow() {
         console.error("Persona training error:", e);
         return { status: "error", error: e.message };
     }
+  });
+
+  ipcMain.handle('get-api-key', () => {
+      try {
+          if (fs.existsSync(CONFIG_FILE)) {
+              const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
+              return config.apiKey || '';
+          }
+      } catch (e) {
+          console.error("Error reading config", e);
+      }
+      return '';
+  });
+
+  ipcMain.handle('save-api-key', (event, key) => {
+      try {
+          let config = {};
+          if (fs.existsSync(CONFIG_FILE)) {
+              config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
+          }
+          config.apiKey = key;
+          fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
+          // Apply changes immediately
+          agent.setApiKey(key);
+          persona.setApiKey(key);
+          return { status: "success" };
+      } catch (e) {
+          console.error("Error saving API key", e);
+          return { status: "error", message: e.message };
+      }
   });
 }
 

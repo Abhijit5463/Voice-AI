@@ -9,6 +9,8 @@ export default function App() {
   const [assistantState, setAssistantState] = useState<'sleeping' | 'awake' | 'thinking' | 'acting'>('sleeping');
   const [logs, setLogs] = useState<string[]>(['Guru is sleeping... CLICK THE MIC ORB to start recording your command. Click again to stop.']);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [showSettings, setShowSettings] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState('');
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<BlobPart[]>([]);
@@ -30,6 +32,10 @@ export default function App() {
       };
       electronAPI.removeAllListeners('agent-update');
       electronAPI.onAgentUpdate(handleUpdate);
+      
+      electronAPI.getApiKey().then((key: string) => {
+          if (key) setApiKeyInput(key);
+      });
     }
     
     navigator.mediaDevices.enumerateDevices().then(deviceInfos => {
@@ -163,120 +169,162 @@ export default function App() {
             Guru
           </h1>
         </div>
-        <button style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}>
+        <button 
+          onClick={() => setShowSettings(!showSettings)}
+          style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}>
           <Settings size={20} />
         </button>
       </div>
 
-      {/* Main Status Area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        
-        {/* Glow Orb */}
-        <div 
-          onClick={toggleListening}
-          style={{ 
-            width: '120px', 
-            height: '120px', 
-            borderRadius: '50%', 
-            backgroundColor: assistantState === 'sleeping' ? '#1e293b' : assistantState === 'awake' ? '#38bdf8' : assistantState === 'thinking' ? '#f59e0b' : '#10b981',
-            boxShadow: assistantState !== 'sleeping' ? `0 0 40px ${assistantState === 'awake' ? 'rgba(56, 189, 248, 0.4)' : assistantState === 'thinking' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(16, 185, 129, 0.4)'}` : 'none',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            transition: 'all 0.5s ease',
-            marginBottom: '2rem',
-            position: 'relative'
-          }}
-        >
-          {isListening ? <Mic size={40} color={assistantState === 'sleeping' ? '#64748b' : '#fff'} /> : <MicOff size={40} color="#64748b" />}
-        </div>
-        
-        <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f8fafc', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
-          {assistantState === 'sleeping' ? 'Sleeping' : assistantState === 'awake' ? 'Listening...' : assistantState === 'thinking' ? 'Reasoning...' : 'Executing...'}
-        </div>
-        
-        <div style={{ fontSize: '1rem', color: '#94a3b8', textAlign: 'center', minHeight: '1.5rem' }}>
-          {transcript && <i>"{transcript}"</i>}
-        </div>
-      </div>
-
-      {/* Logs Terminal */}
-      <div style={{ height: '150px', backgroundColor: '#1e293b', borderRadius: '12px', padding: '1rem', overflowY: 'auto', display: 'flex', flexDirection: 'column-reverse', gap: '0.5rem', fontSize: '0.85rem', color: '#cbd5e1', border: '1px solid #334155' }}>
-        {logs.map((log, i) => (
-          <div key={i}>{log}</div>
-        ))}
-      </div>
-
-      {/* 🔴 FALLBACK TEXT INPUT FOR TESTING NETWORK ISSUES */}
-      <div style={{ marginTop: '1rem' }}>
-          <input 
-            type="text" 
-            placeholder="Network Test: Type command here & press Enter..."
-            onKeyDown={(e) => {
-               if (e.key === 'Enter') {
-                   processCommand(e.currentTarget.value);
-                   e.currentTarget.value = '';
-               }
-            }}
-            style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', padding: '10px 16px', color: 'white', fontSize: '0.9rem', outline: 'none' }}
-          />
-      </div>
-
-      {/* WhatsApp Persona Trainer */}
-      <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#1e293b', borderRadius: '12px', border: '1px solid #334155' }}>
-        <h2 style={{ fontSize: '1rem', color: '#f8fafc', marginTop: 0, marginBottom: '0.5rem' }}>Train WhatsApp Persona</h2>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input 
-              type="text" 
-              id="contactName"
-              placeholder="Contact Name (e.g. John Doe)"
-              style={{ flex: 1, backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: '6px', padding: '8px', color: 'white', outline: 'none' }}
-            />
-            <input 
-              type="file" 
-              id="chatFile"
-              accept=".txt"
-              style={{ color: '#94a3b8' }}
-            />
+      {showSettings ? (
+        <div style={{ flex: 1, backgroundColor: '#1e293b', padding: '1.5rem', borderRadius: '12px', border: '1px solid #334155', color: '#f8fafc', overflowY: 'auto' }}>
+            <h2 style={{marginTop: 0}}>Settings</h2>
+            <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem', color: '#94a3b8' }}>OpenAI/Groq API Key</label>
+                <input 
+                    type="password" 
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    placeholder="Enter your API Key..."
+                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: '6px', padding: '10px 16px', color: 'white', outline: 'none' }}
+                />
+            </div>
             <button 
-              onClick={() => {
-                 const nameInput = document.getElementById('contactName') as HTMLInputElement;
-                 const fileInput = document.getElementById('chatFile') as HTMLInputElement;
-                 if (!nameInput.value || !fileInput.files || fileInput.files.length === 0) {
-                     setLogs(prev => ["Please provide both a contact name and a _chat.txt file.", ...prev]);
-                     return;
-                 }
-                 const file = fileInput.files[0];
-                 const reader = new FileReader();
-                 reader.onload = async (e) => {
-                     const text = e.target?.result as string;
-                     setLogs(prev => [`Uploading chat payload for ${nameInput.value} (${Math.round(text.length/1024)}KB)...`, ...prev]);
-                     try {
-                         const electronAPI = (window as any).electronAPI;
-                         if (!electronAPI) {
-                             setLogs(prev => [`electronAPI missing in frontend.`, ...prev]);
-                             return;
-                         }
-                         const res = await electronAPI.trainPersona(nameInput.value, text);
-                         if (res.status === 'success') {
-                             setLogs(prev => [`Persona trained successfully!`, ...prev]);
-                         } else {
-                             setLogs(prev => [`Training failed: ${res.error}`, ...prev]);
-                         }
-                     } catch(err: any) {
-                         setLogs(prev => [`Training IPC error: ${err.message}`, ...prev]);
-                     }
-                 };
-                 reader.readAsText(file);
-              }}
-              style={{ backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontWeight: 600 }}
+                onClick={async () => {
+                    const electronAPI = (window as any).electronAPI;
+                    if (electronAPI) {
+                        try {
+                            const res = await electronAPI.saveApiKey(apiKeyInput);
+                            if (res.status === 'success') {
+                                setShowSettings(false);
+                                setLogs(prev => ["Settings saved successfully.", ...prev]);
+                            } else {
+                                setLogs(prev => ["Failed to save settings: " + res.message, ...prev]);
+                            }
+                        } catch (e: any) {
+                            setLogs(prev => ["Error saving settings via IPC: " + e.message, ...prev]);
+                        }
+                    } else {
+                        setShowSettings(false);
+                    }
+                }}
+                style={{ backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', padding: '10px 20px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
             >
-              Train Agent
+                Save Settings
             </button>
         </div>
+      ) : (
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {/* Main Status Area */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          
+          {/* Glow Orb */}
+          <div 
+            onClick={toggleListening}
+            style={{ 
+              width: '120px', 
+              height: '120px', 
+              borderRadius: '50%', 
+              backgroundColor: assistantState === 'sleeping' ? '#1e293b' : assistantState === 'awake' ? '#38bdf8' : assistantState === 'thinking' ? '#f59e0b' : '#10b981',
+              boxShadow: assistantState !== 'sleeping' ? `0 0 40px ${assistantState === 'awake' ? 'rgba(56, 189, 248, 0.4)' : assistantState === 'thinking' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(16, 185, 129, 0.4)'}` : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.5s ease',
+              marginBottom: '2rem',
+              position: 'relative'
+            }}
+          >
+            {isListening ? <Mic size={40} color={assistantState === 'sleeping' ? '#64748b' : '#fff'} /> : <MicOff size={40} color="#64748b" />}
+          </div>
+          
+          <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f8fafc', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+            {assistantState === 'sleeping' ? 'Sleeping' : assistantState === 'awake' ? 'Listening...' : assistantState === 'thinking' ? 'Reasoning...' : 'Executing...'}
+          </div>
+          
+          <div style={{ fontSize: '1rem', color: '#94a3b8', textAlign: 'center', minHeight: '1.5rem' }}>
+            {transcript && <i>"{transcript}"</i>}
+          </div>
+        </div>
+  
+        {/* Logs Terminal */}
+        <div style={{ height: '150px', backgroundColor: '#1e293b', borderRadius: '12px', padding: '1rem', overflowY: 'auto', display: 'flex', flexDirection: 'column-reverse', gap: '0.5rem', fontSize: '0.85rem', color: '#cbd5e1', border: '1px solid #334155', flexShrink: 0 }}>
+          {logs.map((log, i) => (
+            <div key={i}>{log}</div>
+          ))}
+        </div>
+  
+        {/* 🔴 FALLBACK TEXT INPUT FOR TESTING NETWORK ISSUES */}
+        <div style={{ marginTop: '1rem', flexShrink: 0 }}>
+            <input 
+              type="text" 
+              placeholder="Network Test: Type command here & press Enter..."
+              onKeyDown={(e) => {
+                 if (e.key === 'Enter') {
+                     processCommand(e.currentTarget.value);
+                     e.currentTarget.value = '';
+                 }
+              }}
+              style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', padding: '10px 16px', color: 'white', fontSize: '0.9rem', outline: 'none' }}
+            />
+        </div>
+  
+        {/* WhatsApp Persona Trainer */}
+        <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#1e293b', borderRadius: '12px', border: '1px solid #334155', flexShrink: 0 }}>
+          <h2 style={{ fontSize: '1rem', color: '#f8fafc', marginTop: 0, marginBottom: '0.5rem' }}>Train WhatsApp Persona</h2>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <input 
+                type="text" 
+                id="contactName"
+                placeholder="Contact Name (e.g. John Doe)"
+                style={{ flex: 1, minWidth: '150px', backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: '6px', padding: '8px', color: 'white', outline: 'none' }}
+              />
+              <input 
+                type="file" 
+                id="chatFile"
+                accept=".txt"
+                style={{ color: '#94a3b8', width: '180px' }}
+              />
+              <button 
+                onClick={() => {
+                   const nameInput = document.getElementById('contactName') as HTMLInputElement;
+                   const fileInput = document.getElementById('chatFile') as HTMLInputElement;
+                   if (!nameInput.value || !fileInput.files || fileInput.files.length === 0) {
+                       setLogs(prev => ["Please provide both a contact name and a _chat.txt file.", ...prev]);
+                       return;
+                   }
+                   const file = fileInput.files[0];
+                   const reader = new FileReader();
+                   reader.onload = async (e) => {
+                       const text = e.target?.result as string;
+                       setLogs(prev => [`Uploading chat payload for ${nameInput.value} (${Math.round(text.length/1024)}KB)...`, ...prev]);
+                       try {
+                           const electronAPI = (window as any).electronAPI;
+                           if (!electronAPI) {
+                               setLogs(prev => [`electronAPI missing in frontend.`, ...prev]);
+                               return;
+                           }
+                           const res = await electronAPI.trainPersona(nameInput.value, text);
+                           if (res.status === 'success') {
+                               setLogs(prev => [`Persona trained successfully!`, ...prev]);
+                           } else {
+                               setLogs(prev => [`Training failed: ${res.error}`, ...prev]);
+                           }
+                       } catch(err: any) {
+                           setLogs(prev => [`Training IPC error: ${err.message}`, ...prev]);
+                       }
+                   };
+                   reader.readAsText(file);
+                }}
+                style={{ backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontWeight: 600 }}
+              >
+                Train
+              </button>
+          </div>
+        </div>
       </div>
-
+      )}
     </div>
   );
 }

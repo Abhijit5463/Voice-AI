@@ -4,10 +4,20 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const openai = new OpenAI({
+let openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     baseURL: "https://api.groq.com/openai/v1"
 });
+
+function setApiKey(key) {
+    if (key) {
+        process.env.OPENAI_API_KEY = key;
+        openai = new OpenAI({
+            apiKey: key,
+            baseURL: "https://api.groq.com/openai/v1"
+        });
+    }
+}
 
 const GURU_DIR = path.join(os.homedir(), '.guru');
 if (!fs.existsSync(GURU_DIR)) fs.mkdirSync(GURU_DIR, { recursive: true });
@@ -84,4 +94,4 @@ function getPersona(contactName) {
     }
 }
 
-module.exports = { trainPersona, getPersona };
+module.exports = { trainPersona, getPersona, setApiKey };

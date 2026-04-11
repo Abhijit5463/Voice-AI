@@ -11,7 +11,8 @@
     "dev:electron": "electron .",
     "build": "vite build",
     "start": "electron .",
-    "dist": "vite build && electron-builder --win --x64"
+    "dist": "vite build && electron-builder --win --x64",
+    "dist:linux": "vite build && electron-builder --linux AppImage"
   },
   "build": {
     "appId": "com.guru.ai",

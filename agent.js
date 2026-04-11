@@ -9,10 +9,20 @@ const os = require('os');
 const path = require('path');
 const { getPersona } = require('./persona');
 
-const openai = new OpenAI({
+let openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     baseURL: "https://api.groq.com/openai/v1"
 });
+
+function setApiKey(key) {
+    if (key) {
+        process.env.OPENAI_API_KEY = key;
+        openai = new OpenAI({
+            apiKey: key,
+            baseURL: "https://api.groq.com/openai/v1"
+        });
+    }
+}
 
 let browser = null;
 let page = null;
@@ -22,7 +32,7 @@ const tools = [
         type: "function",
         function: {
             name: "shell_execute",
-            description: "Execute a command in the Windows operating system shell. Use this to open local apps (e.g. 'start chrome', 'calc') or perform system tasks.",
+            description: "Execute a command in the underlying operating system shell. Use this to open local apps (e.g. 'start chrome'/'notepad' on Win, 'xdg-open'/'gedit' on Linux) or perform system tasks.",
             parameters: {
                 type: "object",
                 properties: {
@@ -119,7 +129,12 @@ async function handleToolCall(toolCall, onUpdate) {
 
     try {
         if (name === 'shell_execute') {
-            const allowedPrefixes = ['start chrome', 'calc', 'notepad', 'explorer'];
+            const allowedPrefixes = [
+                // Windows
+                'start chrome', 'calc', 'notepad', 'explorer',
+                // Linux / macOS
+                'google-chrome', 'gnome-calculator', 'xdg-open', 'gedit', 'nautilus', 'open'
+            ];
             const isSafe = allowedPrefixes.some(cmd => args.command.toLowerCase().startsWith(cmd));
             if (!isSafe) {
                 return `Action failed: SEC_VIOLATION. For safety, 'shell_execute' is restricted. Command '${args.command}' is not on the allowlist.`;
@@ -539,4 +554,4 @@ async function startWhatsAppLoop(contactName, onUpdate) {
     }
 }
 
-module.exports = { runAgentLoop, transcribeAudio };
+module.exports = { runAgentLoop, transcribeAudio, setApiKey };

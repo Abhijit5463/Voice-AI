@@ -12,7 +12,7 @@ This project aims to demonstrate LLM-driven GUI interaction. It has **explicit l
 > - **Remote Code Execution Risk:** The `shell_execute` functionality interacts directly with your local system. By default, it is restricted to a small allowlist of safe commands to prevent arbitrary execution.
 
 ## ⚙️ Prerequisites
-- **OS:** Windows 10/11 or macOS (Linux supported but not officially tested)
+- **OS:** Windows 10/11, macOS, or Linux
 - **Node.js:** `>= 18.0.0`
 - **Browser:** Google Chrome or Microsoft Edge installed locally (used by Playwright)
 
@@ -35,8 +35,10 @@ This project aims to demonstrate LLM-driven GUI interaction. It has **explicit l
    npx playwright install
    ```
 
-4. **Environment Variables:**
-   Create a `.env` file in the root directory. You will need a Groq API Key.
+4. **API Key Setup:**
+   You will need a Groq API Key. When the app is running, click the **Settings (gear icon)** to input and securely save your key. 
+   
+   Alternatively, for local development, you can create a `.env` file in the root directory:
    ```env
    OPENAI_API_KEY=your_groq_api_key_here
    ```
@@ -71,12 +73,18 @@ npm start
 
 ## 📦 Building Distributables
 
-To build the standalone `.exe` installer for Windows:
+To build the standalone installer for **Windows**:
 ```bash
 npm run dist
 ```
+
+To build the standalone package for **Linux (AppImage)**:
+```bash
+npm run dist:linux
+```
+
 > [!IMPORTANT]  
-> The `.env` file is explicitly excluded from the packaged build for security purposes. When running the assembled `.exe`, you will need to input your API key inside the app UI or system variables (feature pending UI integration).
+> The `.env` file is explicitly excluded from packaged builds for security purposes. When running the assembled app (.exe / .AppImage), simply click the **Settings ⚙️** icon in the UI to input and securely save your API key.
 
 ## 🛡️ License
 Open-source under the MIT License.
