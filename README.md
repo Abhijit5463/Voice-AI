@@ -1,45 +1,82 @@
-# 🧠 Guru - Universal Desktop Assistant
+# 🧠 Guru - Desktop Assistant
 
-Guru is a next-generation, AI-powered desktop voice assistant. Unlike traditional assistants that rely on hardcoded API integrations to perform a few narrow tasks, Guru possesses **universal visual and physical autonomy**. 
+Guru is a desktop voice assistant built with Node.js, Electron, and Playwright. It uses the `llama-3.3-70b-versatile` model (via Groq) to parse natural language commands and execute browser automation or system actions. 
 
-Powered by Groq's insanely fast open-source Llama models and Microsoft's Playwright engine, Guru can listen to your voice commands via the Web Speech API, interpret your intent, visually scan the layout of *any website on the internet*, and physically interact with the DOM (clicking, typing, navigating) just like a human would.
+This project aims to demonstrate LLM-driven GUI interaction. It has **explicit limitations** and operates with raw access to the DOM and limited system shell access.
 
-## ✨ Features
-- **Stateless ReAct Intelligence Engine:** Evaluates your goals dynamically without relying on pre-programmed scripts.
-- **Multilingual Web Speech:** Native Hindi and English live voice transcription via OpenAI Whisper (`"chal guru ho jaa suru"`).
-- **WhatsApp Persona Automation:** Upload a chat history export to train Guru on your exact texting style, enabling autonomous messaging that mimics you natively on WhatsApp Web.
-- **Self-Healing Automation:** Includes advanced LLM model-fallback architectures (70B -> 8B instantly) and Regex-based selector sanitization to gracefully recover from API rate limits or hallucinated DOM elements.
-- **X-Ray Hyperlink Routing:** Bypasses extreme anti-bot framework overlays (like YouTube) by parsing and merging raw relative URLs natively.
-- **Desktop Overlay:** Built on Electron + React for a beautiful, draggable, glassmorphic UI.
+> [!WARNING]
+> **Safety & Governance**
+> This assistant has the capability to control WhatsApp Web and send messages on your behalf.
+> - **WhatsApp Automation Boundaries:** It currently runs an autonomous read-interpret-reply loop when given the "chat with [Name] on whatsapp" command. The agent will read incoming messages and automatically type and send replies mimicking the trained persona. 
+> - **Caution:** Do not use this in professional or sensitive chat environments without explicit supervision. Always monitor the agent while it operates on WhatsApp.
+> - **Remote Code Execution Risk:** The `shell_execute` functionality interacts directly with your local system. By default, it is restricted to a small allowlist of safe commands to prevent arbitrary execution.
+
+## ⚙️ Prerequisites
+- **OS:** Windows 10/11 or macOS (Linux supported but not officially tested)
+- **Node.js:** `>= 18.0.0`
+- **Browser:** Google Chrome or Microsoft Edge installed locally (used by Playwright)
 
 ## 🚀 Installation & Setup
-1. Clone the repository and install dependencies:
-```bash
-npm install
-```
 
-2. Include your API Keys:
-Create a `.env` file in the root directory:
-```env
-OPENAI_API_KEY=your_groq_api_key
-```
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/yourusername/guru-assistant.git
+   cd guru-assistant
+   ```
 
-3. Run locally:
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Install Playwright Browsers:**
+   Playwright needs to download necessary browser binaries to function.
+   ```bash
+   npx playwright install
+   ```
+
+4. **Environment Variables:**
+   Create a `.env` file in the root directory. You will need a Groq API Key.
+   ```env
+   OPENAI_API_KEY=your_groq_api_key_here
+   ```
+   *(Note: The `OPENAI_API_KEY` name is used natively by the OpenAI SDK, but it must be populated with your Groq API key, as the backend overrides the API base URL to `https://api.groq.com/openai/v1`)*
+
+## 🏃 Running the Application
+
+The architecture requires running the React frontend and the Electron backend concurrently during development. **You must run these commands in separate terminal windows:**
+
+**Terminal 1 (Frontend):**
 ```bash
 npm run dev:react
+```
+
+**Terminal 2 (Backend IPC & Window):**
+```bash
 npm start
 ```
 
-4. Build the Windows `.exe` Installer:
+## 🛠️ Architecture Overview
+
+- **Frontend:** React + Vite + Tailwind/Vanilla CSS (Draggable, glassmorphic UI overlay)
+- **Backend IPC:** Node.js (Electron Main Process)
+- **Agent Sandbox:** Playwright Extra (Stealth Plugin) attached to native Chrome instances.
+- **LLM Pipeline:** OpenAI SDK (configured to Groq Fast-Inference endpoints: `llama-3.3-70b-versatile` and `llama-3.1-8b-instant`).
+- **Speech Engine:** OpenAI Whisper API (`whisper-large-v3`) configured for Hinglish/English transcription via captured audio buffers.
+
+### Constraints & Known Limitations
+- The assistant evaluates the DOM by extracting interactable elements (`<a>`, `<button>`, `<input>`) mapped to simplistic formatted text. It does not ingest the entire HTML structure.
+- "X-Ray Hyperlink Routing": The agent attempts to parse relative URLs natively to bypass anti-bot Overlays (e.g. YouTube). This can fail if the DOM heavily abstracts the underlying semantic HTML.
+- Fallback architectures instantly demote the LLM to an 8B class model if rate limits are hit on 70B endpoints.
+
+## 📦 Building Distributables
+
+To build the standalone `.exe` installer for Windows:
 ```bash
 npm run dist
 ```
-
-## 🛠️ Architecture
-- **Frontend:** React + Vite + Tailwind/Vanilla CSS
-- **Backend IPC:** Node.js (Electron Main Process)
-- **Agent Sandbox:** Playwright Extra (Stealth Plugin)
-- **LLM Pipeline:** OpenAI SDK (configured to Groq Fast-Inference endpoints)
+> [!IMPORTANT]  
+> The `.env` file is explicitly excluded from the packaged build for security purposes. When running the assembled `.exe`, you will need to input your API key inside the app UI or system variables (feature pending UI integration).
 
 ## 🛡️ License
-Open-source under the MIT License. Feel free to fork and enhance Guru's physical interaction suite!
+Open-source under the MIT License.

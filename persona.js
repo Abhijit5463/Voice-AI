@@ -2,13 +2,17 @@ require('dotenv').config();
 const { OpenAI } = require('openai');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     baseURL: "https://api.groq.com/openai/v1"
 });
 
-const PROFILE_FILE = path.join(__dirname, 'whatsapp_profiles.json');
+const GURU_DIR = path.join(os.homedir(), '.guru');
+if (!fs.existsSync(GURU_DIR)) fs.mkdirSync(GURU_DIR, { recursive: true });
+
+const PROFILE_FILE = path.join(GURU_DIR, 'whatsapp_profiles.json');
 
 async function trainPersona(contactName, fileContent) {
     try {

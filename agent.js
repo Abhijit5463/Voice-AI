@@ -106,14 +106,24 @@ const tools = [
 ];
 
 async function handleToolCall(toolCall, onUpdate) {
-    const args = JSON.parse(toolCall.function.arguments);
     const name = toolCall.function.name;
+    let args;
+    try {
+        args = JSON.parse(toolCall.function.arguments);
+    } catch (e) {
+        return `Action failed: Tool arguments for '${name}' are not valid JSON. Ensure your arguments object is correctly formatted.`;
+    }
     
     onUpdate(`Executing Action: ${name}(${JSON.stringify(args)})`);
     console.log(`Executing ${name}:`, args);
 
     try {
         if (name === 'shell_execute') {
+            const allowedPrefixes = ['start chrome', 'calc', 'notepad', 'explorer'];
+            const isSafe = allowedPrefixes.some(cmd => args.command.toLowerCase().startsWith(cmd));
+            if (!isSafe) {
+                return `Action failed: SEC_VIOLATION. For safety, 'shell_execute' is restricted. Command '${args.command}' is not on the allowlist.`;
+            }
             return new Promise((resolve) => {
                 exec(args.command, (error, stdout, stderr) => {
                     resolve(error ? `Error: ${stderr}` : `Success: ${stdout}`);
@@ -445,9 +455,10 @@ async function startWhatsAppLoop(contactName, onUpdate) {
                 searchBox = page.locator('#side div[contenteditable="true"]').first();
             }
 
+            const selectAllKey = process.platform === 'darwin' ? 'Meta+A' : 'Control+A';
             await searchBox.click({ timeout: 5000 });
             await page.waitForTimeout(500);
-            await page.keyboard.press('Control+A');
+            await page.keyboard.press(selectAllKey);
             await page.keyboard.press('Backspace');
             await page.keyboard.type(contactName, { delay: 100 });
             await page.waitForTimeout(2500); // Wait for search results
@@ -481,12 +492,15 @@ async function startWhatsAppLoop(contactName, onUpdate) {
             if (messageElements.length === 0) continue;
 
             const lastMessageEl = messageElements[messageElements.length - 1];
-            // Extract the text content
-            const messageText = await lastMessageEl.innerText();
-            const cleanText = messageText.split('\n')[0]; // simple cleaning to avoid timestamps
+            
+            // To ensure we don't accidentally parse out of order DOM redraws, 
+            // extract the text and keep formatting intact. Removing timestamps or metadata is harder 
+            // but relying on string equality of the full bubble prevents duplicate responses.
+            const rawText = await lastMessageEl.innerText();
+            const cleanText = rawText.trim(); 
             
             if (cleanText && cleanText !== lastRespondedMessage) {
-                onUpdate(`New message from ${contactName}: "${cleanText}"`);
+                onUpdate(`New message from ${contactName}:\n"${cleanText}"`);
                 onUpdate(`Generating persona response...`);
                 
                 // Call Groq LLM
@@ -507,9 +521,10 @@ async function startWhatsAppLoop(contactName, onUpdate) {
                 if (await messageInput.count() === 0) {
                     messageInput = page.locator('div[title="Type a message"] p, div[contenteditable="true"]').last();
                 }
+                const selectAllKey = process.platform === 'darwin' ? 'Meta+A' : 'Control+A';
                 await messageInput.click({ timeout: 5000 });
                 await page.waitForTimeout(500);
-                await page.keyboard.press('Control+A');
+                await page.keyboard.press(selectAllKey);
                 await page.keyboard.press('Backspace');
                 await page.keyboard.type(replyText, { delay: 50 });
                 await page.waitForTimeout(500);

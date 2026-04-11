@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Universal Desktop Voice Assistant",
   "main": "main.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev:react": "vite",
     "dev:electron": "electron .",
@@ -23,8 +26,7 @@
       "dist/**/*",
       "main.js",
       "preload.js",
-      "agent.js",
-      ".env"
+      "agent.js"
     ]
   },
   "dependencies": {
